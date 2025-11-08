@@ -24,7 +24,9 @@ module Play
         def run
           parse_options
 
-          if @options[:username] && @options[:password]
+          if @options[:walk]
+            perform_walk
+          elsif @options[:username] && @options[:password]
             monitor_snmpv3
           else
             monitor_snmpv2
@@ -201,6 +203,89 @@ module Play
             "#{speed_mbps} Mbps"
           else
             "#{speed.to_i} bps"
+          end
+        end
+
+        def format_mac_address(octet_string)
+          octet_string.unpack("C*").map { |b| "%02x" % b }.join(":")
+        end
+
+        def format_number(num)
+          num.to_s.reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse
+        end
+
+        def format_octet_string(octet_string, mib_name)
+          # Check if it's printable ASCII first (most common)
+          if octet_string.to_s.match?(/\A[\x20-\x7E]+\z/)
+            return "#{octet_string} [String]"
+          end
+
+          # Check if it's a MAC address (6 bytes)
+          if octet_string.length == 6
+            return "#{format_mac_address(octet_string)} [MAC Address]"
+          end
+
+          # Check if it's an IPv4 address (4 bytes, non-printable)
+          # This catches actual IP addresses stored as binary
+          if octet_string.length == 4
+            ip = octet_string.unpack("C*").join(".")
+            return "#{ip} [IPv4 Address]"
+          end
+
+          # Otherwise show as hex dump for binary data
+          if octet_string.length <= 16
+            hex = octet_string.unpack("H*").first
+            return "0x#{hex} [Hex: #{octet_string.length} bytes]"
+          end
+
+          # For longer binary data, just show length
+          "Binary data (#{octet_string.length} bytes) [OctetString]"
+        end
+
+        def perform_walk
+          puts "Walking SNMP tree starting at #{@options[:walk]} on #{@options[:host]}..."
+          puts "=" * 80
+          puts
+
+          SNMP::Manager.open(
+            host: @options[:host],
+            community: @options[:community],
+            version: :SNMPv2c
+          ) do |manager|
+            count = 0
+            manager.walk(@options[:walk]) do |row|
+              row.each do |vb|
+                count += 1
+                raw_oid = vb.name.to_str  # Numeric OID
+                mib_name = vb.name.to_s   # MIB-translated name
+                value = vb.value.to_s
+                value_type = vb.value.class.name.split("::").last
+
+                # Format value based on type
+                if vb.value.is_a?(SNMP::TimeTicks)
+                  value = "#{format_uptime(vb.value)} [TimeTicks]"
+                elsif vb.value.is_a?(SNMP::IpAddress)
+                  value = "#{vb.value} [IP Address]"
+                elsif vb.value.is_a?(SNMP::OctetString)
+                  value = format_octet_string(vb.value, mib_name)
+                elsif vb.value.is_a?(SNMP::Counter32) || vb.value.is_a?(SNMP::Counter64)
+                  formatted_num = format_number(vb.value.to_i)
+                  value = "#{formatted_num} [#{value_type}]"
+                elsif vb.value.is_a?(SNMP::Gauge32)
+                  formatted_num = format_number(vb.value.to_i)
+                  value = "#{formatted_num} [#{value_type}]"
+                else
+                  value = "#{value} [#{value_type}]"
+                end
+
+                puts "#{mib_name}"
+                puts "  OID: #{raw_oid}"
+                puts "  Value: #{value}"
+                puts
+              end
+            end
+            puts "=" * 80
+            puts "Total OIDs found: #{count}"
           end
         end
       end
