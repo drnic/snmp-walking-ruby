@@ -1,5 +1,0 @@
-#!/usr/bin/env ruby
-
-require "play/netcomm/router"
-
-Play::Netcomm::Router::CLI.new(ARGV).run

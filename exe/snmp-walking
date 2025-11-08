@@ -1,0 +1,5 @@
+#!/usr/bin/env ruby
+
+require "snmp_walking"
+
+SnmpWalking::CLI.new(ARGV).run

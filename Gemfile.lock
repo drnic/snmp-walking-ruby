@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    play-netcomm-router (0.1.0)
+    snmp-walking (0.1.0)
       snmp (~> 1.3)
 
 GEM
@@ -39,8 +39,8 @@ PLATFORMS
 DEPENDENCIES
   irb
   minitest (~> 5.16)
-  play-netcomm-router!
   rake (~> 13.0)
+  snmp-walking!
 
 BUNDLED WITH
    2.7.2

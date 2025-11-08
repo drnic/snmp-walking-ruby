@@ -2,7 +2,7 @@
 
 source "https://rubygems.org"
 
-# Specify your gem's dependencies in play-netcomm-router.gemspec
+# Specify your gem's dependencies in snmp-walking.gemspec
 gemspec
 
 gem "irb"
